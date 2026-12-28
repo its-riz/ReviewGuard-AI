@@ -6,21 +6,19 @@ from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
-MODEL_PATH = (
-    PROJECT_ROOT / "models" / "reviewguard_pipeline.pkl"
-)
+MODEL_PATH = PROJECT_ROOT / "models" / "reviewguard_pipeline.joblib"
 
-# Load the saved pipeline
-model_pipeline = joblib.load(MODEL_PATH)
+# Load the saved model artifact
+artifact = joblib.load(MODEL_PATH)
+
+model_pipeline = artifact["pipeline"]
+threshold = artifact.get("threshold", 0.5)
 
 
 def predict_reviews(reviews):
-
     """
     Predict whether reviews are likely honest
     or potentially deceptive.
-
-    Accepts a single review or a list of reviews.
     """
 
     if isinstance(reviews, str):
@@ -40,7 +38,11 @@ def predict_reviews(reviews):
         for review in reviews
     ]
 
-    predictions = model_pipeline.predict(cleaned_reviews)
+    if hasattr(model_pipeline, "predict_proba"):
+        scores = model_pipeline.predict_proba(cleaned_reviews)[:, 1]
+        predictions = (scores >= threshold).astype(int)
+    else:
+        predictions = model_pipeline.predict(cleaned_reviews)
 
     label_mapping = {
         0: "Likely Honest",
